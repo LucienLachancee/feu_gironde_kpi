@@ -37,3 +37,35 @@ seeds:
         description: "Nombre de personnes par unité (hypothèse)."
       - name: justification
         description: "Raison et statut de vérification."
+  - name: ref_classes_fwi
+    description: "Classes de danger du FWI (6 classes, seuils EFFIS). Seuils **non vérifiés** dans un document ouvert pendant le projet : à confirmer (EFFIS inaccessible, O07). Intervalle [fwi_min, fwi_max[."
+    meta: {owner: "équipe projet UE01.A", sensibilite: "aucune"}
+    columns:
+      - name: classe_fwi_code
+        description: "Code de classe (1 à 6)."
+        data_tests:
+          - unique: {config: {severity: error}}
+      - name: classe_fwi_libelle
+        description: "Libellé de la classe."
+      - name: fwi_min
+        description: "Borne basse incluse."
+      - name: fwi_max
+        description: "Borne haute exclue."
+      - name: ordre
+        description: "Ordre d'affichage."
+      - name: justification
+        description: "Origine du seuil et statut de vérification."
+  - name: ref_niveaux_meteo_forets
+    description: "Échelle des niveaux de danger de la Météo des forêts (PDF Météo-France)."
+    meta: {owner: "équipe projet UE01.A", sensibilite: "aucune"}
+    columns:
+      - name: niveau
+        description: "Niveau (1 à 4)."
+        data_tests:
+          - unique: {config: {severity: error}}
+      - name: niveau_libelle
+        description: "Faible, modéré, élevé, très élevé."
+      - name: couleur
+        description: "Couleur de la carte publique."
+      - name: justification
+        description: "Source de l'échelle."

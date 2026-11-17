@@ -1,0 +1,5 @@
+niveau,niveau_libelle,couleur,justification
+1,faible,vert,"Échelle à 4 niveaux de la Météo des forêts (PDF de présentation Météo-France, ouvert le 17/11/2026)."
+2,modéré,jaune,"Idem."
+3,élevé,orange,"Idem."
+4,très élevé,rouge,"Idem."

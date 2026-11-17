@@ -1,0 +1,415 @@
+version: 2
+
+# Couche marts : étoile (dimensions conformes date et territoire) et marts décisionnels Q1-Q4.
+# Grains et additivité : docs/modele/etoile.md.
+
+models:
+  # ---------------------------------------------------------------- dimensions
+  - name: dim_date
+    description: "Dimension date conforme : un jour du 01/01/2006 au 31/12 de l'année en cours."
+    meta: {owner: "équipe projet UE01.A", sensibilite: "aucune"}
+    columns:
+      - name: date_jour
+        description: "Jour."
+        data_tests: [{unique: {config: {severity: error}}}, {not_null: {config: {severity: error}}}]
+      - name: date_id
+        description: "Clé entière AAAAMMJJ."
+        data_tests: [{unique: {config: {severity: error}}}]
+      - name: annee
+        description: "Année civile."
+      - name: mois
+        description: "Mois (1-12)."
+      - name: semaine_iso
+        description: "Semaine ISO (1-53)."
+      - name: annee_semaine_iso
+        description: "Année et semaine ISO (AAAASS)."
+      - name: jour_annee
+        description: "Rang du jour dans l'année (1-366)."
+      - name: jour_semaine_iso
+        description: "Jour de la semaine (1 lundi … 7 dimanche)."
+      - name: est_juin
+        description: "Vrai en juin (KPI part des départs en juin)."
+      - name: est_saison_feux
+        description: "Vrai de juin à septembre (saison de la Météo des forêts)."
+      - name: decennie_comparaison
+        description: "2006-2015, 2016-2025 ou après 2025 (Q2 : « plus tôt qu'il y a dix ans »)."
+
+  - name: dim_departement
+    description: "Dimension département conforme (COG 2026), Gironde, Landes et voisins."
+    meta: {owner: "équipe projet UE01.A", sensibilite: "aucune"}
+    columns:
+      - name: departement_code
+        description: "Code département."
+        data_tests: [{unique: {config: {severity: error}}}]
+      - name: departement_libelle
+        description: "Libellé officiel."
+      - name: region_code
+        description: "Code région."
+      - name: est_departement_sdis33
+        description: "Vrai pour la Gironde (territoire de compétence du commanditaire)."
+
+  - name: dim_commune
+    description: "Dimension commune, géographie de décision 2026 (type 1). Gironde et Landes. L'historique des communes est dans dim_territoire (SCD2)."
+    meta: {owner: "équipe projet UE01.A", source: "INSEE COG 2026, IGN ADMIN EXPRESS", sensibilite: "aucune"}
+    columns:
+      - name: commune_code
+        description: "Code INSEE (COG 2026)."
+        data_tests: [{unique: {config: {severity: error}}}, {not_null: {config: {severity: error}}}]
+      - name: commune_libelle
+        description: "Libellé officiel (COG 2026)."
+      - name: departement_code
+        description: "Département."
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_departement'), field: departement_code}, config: {severity: error}}
+      - name: maille_id
+        description: "Maille FWI rattachée (centre le plus proche du centroïde)."
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_maille_fwi'), field: maille_id}, config: {severity: error}}
+      - name: surface_commune_ha
+        description: "Surface du contour généralisé (ha)."
+      - name: centroide_lat
+        description: "Latitude du centroïde (WGS84)."
+      - name: centroide_lon
+        description: "Longitude du centroïde (WGS84)."
+
+  - name: dim_maille_fwi
+    description: "Dimension maille FWI de 0,25° (mailles portant au moins une commune)."
+    meta: {owner: "équipe projet UE01.A", sensibilite: "aucune"}
+    columns:
+      - name: maille_id
+        description: "Identifiant « latitude_longitude »."
+        data_tests: [{unique: {config: {severity: error}}}]
+      - name: latitude
+        description: "Latitude du centre."
+      - name: longitude
+        description: "Longitude du centre."
+      - name: nb_communes_rattachees
+        description: "Nombre de communes rattachées."
+
+  - name: dim_classe_fwi
+    description: "Classes de danger FWI (seuils EFFIS, non vérifiés)."
+    meta: {owner: "équipe projet UE01.A", sensibilite: "aucune"}
+    columns:
+      - name: classe_fwi_code
+        description: "Code (1-6)."
+        data_tests: [{unique: {config: {severity: error}}}]
+      - name: classe_fwi_libelle
+        description: "Libellé."
+      - name: fwi_min
+        description: "Borne basse incluse."
+      - name: fwi_max
+        description: "Borne haute exclue."
+      - name: ordre
+        description: "Ordre d'affichage."
+
+  - name: dim_niveau_meteo_forets
+    description: "Niveaux de danger de la Météo des forêts (1-4)."
+    meta: {owner: "équipe projet UE01.A", sensibilite: "aucune"}
+    columns:
+      - name: niveau
+        description: "Niveau."
+        data_tests: [{unique: {config: {severity: error}}}]
+      - name: niveau_libelle
+        description: "Libellé."
+      - name: couleur
+        description: "Couleur de la carte publique."
+
+  # ---------------------------------------------------------------- faits
+  - name: fct_departs_feu
+    description: >
+      Grain : un feu de forêt, à sa date de première alerte, dans la version de sa commune en vigueur à
+      cette date. Source : BDIFF (bdiff.agriculture.gouv.fr), campagnes 2006 → N−1 ; Saumos 2026 absent.
+    meta: {owner: "équipe projet UE01.A", source: "BDIFF, CEMS, Météo-France", sensibilite: "indirecte (commune + date) ; numéro BDIFF non exposé"}
+    columns:
+      - name: feu_sk
+        description: "Clé de substitution (empreinte md5 de l'identifiant BDIFF)."
+        data_tests: [{unique: {config: {severity: error}}}, {not_null: {config: {severity: error}}}]
+      - name: date_id
+        description: "Clé date (AAAAMMJJ)."
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_date'), field: date_id}, config: {severity: error}}
+      - name: date_alerte
+        description: "Date de première alerte."
+      - name: commune_code_a_date
+        description: "Code de la commune en vigueur à la date du feu (avec commune_version_debut : clé de la version, dim_territoire)."
+      - name: commune_version_debut
+        description: "Début de validité de la version de commune en vigueur à la date du feu."
+      - name: commune_code_2026
+        description: "Commune 2026 qui succède à la commune du feu."
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_commune'), field: commune_code}, config: {severity: error}}
+      - name: departement_code
+        description: "Département."
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_departement'), field: departement_code}, config: {severity: error}}
+      - name: maille_id
+        description: "Maille FWI de la commune 2026."
+      - name: nb_feux
+        description: "1 (mesure additive de comptage)."
+      - name: surface_ha
+        description: "Surface parcourue (ha). Additive."
+      - name: est_grand_feu
+        description: "surface_ha ≥ var('seuil_grand_feu_ha')."
+      - name: fwi_jour
+        description: "FWI de la maille le jour de l'alerte (danger observé). Non additif. NULL tant que le FWI n'est pas chargé (O10)."
+      - name: classe_fwi_code
+        description: "Classe de danger FWI du jour."
+      - name: niveau_prevu_veille
+        description: "Niveau Météo des forêts annoncé la veille pour le département (2024 →). Non additif."
+      - name: niveau_prevu_avant_veille
+        description: "Niveau annoncé l'avant-veille."
+      - name: nb_feux_meme_jour_departement
+        description: "Nombre de feux du même jour dans le département (contexte, non additif)."
+      - name: nb_feux_meme_jour_massif
+        description: "Nombre de feux du même jour en Gironde + Landes (contexte, non additif)."
+      - name: donnee_partielle
+        description: "Fiche BDIFF partielle ou non valide."
+      - name: meme_commune_meme_minute
+        description: "Signalement de doublon possible (D34)."
+
+  - name: fct_conditions_commune_jour
+    description: >
+      Grain : une commune (géographie 2026) un jour donné, du 01/01/2006 à aujourd'hui, y compris les
+      jours sans feu. Feux rattachés à leur commune 2026 ; FWI de la maille de la commune.
+    meta: {owner: "équipe projet UE01.A", source: "BDIFF, CEMS", sensibilite: "aucune (agrégé commune × jour)"}
+    data_tests:
+      - unicite_combinee:
+          arguments: {combination_of_columns: ['commune_code', 'date_id']}
+          config: {severity: error}
+    columns:
+      - name: date_id
+        description: "Clé date."
+      - name: date_jour
+        description: "Jour."
+      - name: commune_code
+        description: "Commune (COG 2026)."
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_commune'), field: commune_code}, config: {severity: error}}
+      - name: departement_code
+        description: "Département."
+      - name: maille_id
+        description: "Maille FWI."
+      - name: nb_departs
+        description: "Départs de feu ce jour dans la commune (0 si aucun). Additive."
+      - name: surface_brulee_ha
+        description: "Surface parcourue par les feux partis ce jour (ha). Additive."
+      - name: fwi
+        description: "FWI de la maille ce jour. Non additif. NULL si FWI non chargé."
+
+  - name: fct_danger_prevu_departement_jour
+    description: "Grain : un département un jour cible couvert par la Météo des forêts (2024 →, saison seulement ; absence = inconnu)."
+    meta: {owner: "équipe projet UE01.A", source: "Météo-France", sensibilite: "aucune"}
+    data_tests:
+      - unicite_combinee:
+          arguments: {combination_of_columns: ['departement_code', 'date_id']}
+          config: {severity: error}
+    columns:
+      - name: date_id
+        description: "Clé date."
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_date'), field: date_id}, config: {severity: error}}
+      - name: date_jour
+        description: "Jour cible."
+      - name: departement_code
+        description: "Département."
+      - name: niveau_prevu_veille
+        description: "Niveau annoncé la veille (1-4). Non additif."
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_niveau_meteo_forets'), field: niveau}, config: {severity: error}}
+      - name: niveau_prevu_avant_veille
+        description: "Niveau annoncé l'avant-veille (1-4). Non additif."
+
+  - name: fct_exposition_commune
+    description: >
+      Grain : une commune de Gironde (géographie 2026) à la date de référence 01/01/2026 (BD TOPO
+      2026-09-15, populations légales 2023, hébergement 2026, végétation BD TOPO).
+    meta: {owner: "équipe projet UE01.A", source: "IGN BD TOPO, INSEE", sensibilite: "aucune (agrégé commune)"}
+    columns:
+      - name: date_reference
+        description: "Date de référence de la photographie."
+      - name: date_id
+        description: "Clé date de la date de référence."
+      - name: commune_code
+        description: "Commune (COG 2026)."
+        data_tests: [{unique: {config: {severity: error}}}]
+      - name: departement_code
+        description: "33."
+      - name: surface_commune_ha
+        description: "Surface du contour (ha). Additive."
+      - name: surface_vegetation_ha
+        description: "Surface de végétation BD TOPO (ha). Additive."
+      - name: surface_vegetation_inflammable_ha
+        description: "Surface de végétation inflammable (ha, seed ref_nature_vegetation, tous polygones). Additive. KPI « surface de forêt inflammable par commune »."
+      - name: nb_batiments
+        description: "Bâtiments en service rattachés. Additive."
+      - name: nb_batiments_exposes
+        description: "Bâtiments à moins de 200 m d'un massif inflammable ≥ 100 ha. Additive."
+      - name: nb_batiments_residentiels
+        description: "Bâtiments résidentiels. Additive."
+      - name: nb_batiments_residentiels_exposes
+        description: "Bâtiments résidentiels exposés. Additive."
+      - name: population_municipale
+        description: "Population municipale 2023 (habitants). Semi-additive."
+      - name: annee_recensement
+        description: "Millésime de la population."
+      - name: capacite_accueil_personnes
+        description: "Capacité d'hébergement marchand convertie en personnes (hypothèses). Semi-additive."
+      - name: emplacements_camping
+        description: "Emplacements de camping (passage + année). Semi-additive."
+      - name: annee_hebergement
+        description: "Millésime de l'hébergement."
+
+  # ---------------------------------------------------------------- marts décisionnels
+  - name: mart_q1_danger_communes_semaine
+    description: "Q1 (prépositionnement) : profil historique (15 dernières campagnes) des départs et du FWI par commune 2026 et semaine ISO, avec le rang de la commune dans son département. À croiser avec le niveau J+1 départemental (fct_danger_prevu_departement_jour)."
+    meta: {owner: "équipe projet UE01.A", sensibilite: "aucune"}
+    data_tests:
+      - unicite_combinee:
+          arguments: {combination_of_columns: ['commune_code', 'semaine_iso']}
+          config: {severity: error}
+    columns:
+      - name: commune_code
+        description: "Commune (COG 2026)."
+      - name: departement_code
+        description: "Département."
+      - name: semaine_iso
+        description: "Semaine ISO."
+      - name: nb_departs_15_ans
+        description: "Départs cette semaine-là sur les 15 dernières campagnes. Additive."
+      - name: nb_annees_avec_depart
+        description: "Nombre d'années (sur 15) avec au moins un départ cette semaine."
+      - name: surface_brulee_15_ans_ha
+        description: "Surface brûlée cette semaine-là sur 15 ans (ha)."
+      - name: fwi_moyen
+        description: "FWI moyen de la maille cette semaine-là sur 15 ans (non additif)."
+      - name: fwi_p90
+        description: "90e centile du FWI (non additif)."
+      - name: annee_debut_fenetre
+        description: "Première campagne de la fenêtre."
+      - name: annee_fin_fenetre
+        description: "Dernière campagne de la fenêtre."
+      - name: rang_departement
+        description: "Rang de la commune dans son département pour la semaine (1 = plus exposée)."
+
+  - name: mart_q2_saison_annee
+    description: "Q2 (saisonniers) : par département et année, volume des départs, date et jour du 10e départ, part des départs en juin et en juillet-août."
+    meta: {owner: "équipe projet UE01.A", sensibilite: "aucune"}
+    data_tests:
+      - unicite_combinee:
+          arguments: {combination_of_columns: ['departement_code', 'annee']}
+          config: {severity: error}
+    columns:
+      - name: departement_code
+        description: "Département."
+      - name: annee
+        description: "Année de campagne."
+      - name: nb_departs
+        description: "Nombre de départs. Additive."
+      - name: surface_brulee_ha
+        description: "Surface brûlée (ha). Additive."
+      - name: date_10e_depart
+        description: "Date du 10e départ de l'année (KPI, non additif)."
+      - name: jour_annee_10e_depart
+        description: "Rang dans l'année du 10e départ (comparable entre années)."
+      - name: nb_departs_juin
+        description: "Départs en juin. Additive."
+      - name: part_departs_juin
+        description: "Part des départs en juin (KPI, non additif)."
+      - name: part_departs_juillet_aout
+        description: "Part des départs en juillet-août (non additif)."
+      - name: decennie_comparaison
+        description: "Décennie de comparaison."
+
+  - name: mart_q2_departs_semaine
+    description: "Q2 : concentration des départs par semaine ISO, par département et décennie."
+    meta: {owner: "équipe projet UE01.A", sensibilite: "aucune"}
+    columns:
+      - name: departement_code
+        description: "Département."
+      - name: decennie_comparaison
+        description: "Décennie."
+      - name: semaine_iso
+        description: "Semaine ISO."
+      - name: nb_departs
+        description: "Départs. Additive."
+      - name: part_decennie
+        description: "Part des départs de la décennie tombant cette semaine (non additive)."
+
+  - name: mart_q3_grands_feux_contexte
+    description: "Q3 (renforts) : chaque feu avec son contexte du jour (FWI, prévision de la veille, feux simultanés) et l'indicateur grand feu."
+    meta: {owner: "équipe projet UE01.A", sensibilite: "indirecte (commune + date)"}
+    columns:
+      - name: feu_sk
+        description: "Clé du feu."
+        data_tests: [{unique: {config: {severity: error}}}]
+      - name: date_alerte
+        description: "Date d'alerte."
+      - name: departement_code
+        description: "Département."
+      - name: commune_code_2026
+        description: "Commune 2026."
+      - name: surface_ha
+        description: "Surface (ha)."
+      - name: est_grand_feu
+        description: "Grand feu selon le seuil."
+      - name: fwi_jour
+        description: "FWI du jour."
+      - name: classe_fwi
+        description: "Classe FWI ou « inconnu »."
+      - name: niveau_prevu_veille
+        description: "Niveau Météo des forêts annoncé la veille."
+      - name: niveau_prevu_veille_libelle
+        description: "Libellé ou « inconnu » (hors saison ou avant juin 2024)."
+      - name: nb_feux_meme_jour_departement
+        description: "Feux du jour dans le département."
+      - name: nb_feux_meme_jour_massif
+        description: "Feux du jour en Gironde + Landes."
+      - name: tranche_feux_simultanes
+        description: "1, 2-3, 4-9, 10+."
+      - name: seuil_grand_feu_ha
+        description: "Seuil utilisé (variable dbt)."
+
+  - name: mart_q3_taux_grands_feux
+    description: "Q3 : taux de grands feux par classe FWI et tranche de feux simultanés (KPI « taux de feux de plus de 100 ha par classe de danger », « surface moyenne par feu »). Numérateur et dénominateur gardés."
+    meta: {owner: "équipe projet UE01.A", sensibilite: "aucune"}
+    columns:
+      - name: classe_fwi
+        description: "Classe FWI."
+      - name: tranche_feux_simultanes
+        description: "Tranche."
+      - name: nb_feux
+        description: "Feux (dénominateur)."
+      - name: nb_grands_feux
+        description: "Grands feux (numérateur)."
+      - name: taux_grands_feux
+        description: "nb_grands_feux / nb_feux (non additif)."
+      - name: surface_moyenne_ha
+        description: "Surface moyenne par feu (non additive)."
+      - name: seuil_grand_feu_ha
+        description: "Seuil utilisé."
+
+  - name: mart_q4_exposition_communes
+    description: "Q4 (points sensibles) : par commune de Gironde, végétation inflammable, bâti exposé, population résidente exposée estimée, capacité d'accueil, et indicateur de double enjeu (quartile supérieur sur les deux axes ; seuils à calibrer en UE01.B)."
+    meta: {owner: "équipe projet UE01.A", sensibilite: "aucune (agrégé commune)"}
+    columns:
+      - name: commune_code
+        description: "Commune (COG 2026)."
+        data_tests: [{unique: {config: {severity: error}}}]
+      - name: commune_libelle
+        description: "Libellé."
+      - name: part_surface_inflammable
+        description: "Surface inflammable / surface de la commune (non additive)."
+      - name: part_batiments_exposes
+        description: "Bâtiments exposés / bâtiments (non additive)."
+      - name: population_residente_exposee_estimee
+        description: "Population municipale × part des bâtiments résidentiels exposés (estimation, hypothèse de répartition uniforme des habitants entre bâtiments résidentiels)."
+      - name: presence_humaine_exposee_estimee
+        description: "Population résidente exposée estimée + capacité d'accueil marchande (KPI « population exposée », semi-additif)."
+      - name: enjeu_vegetation
+        description: "Surface inflammable dans le quartile supérieur des communes de Gironde."
+      - name: enjeu_humain
+        description: "Présence humaine exposée dans le quartile supérieur."
+      - name: double_enjeu
+        description: "Les deux à la fois → candidate à des moyens de protection pré-affectés."
+      - name: rang_batiments_exposes
+        description: "Rang par nombre de bâtiments exposés (1 = plus exposée)."
