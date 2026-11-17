@@ -48,6 +48,37 @@ models:
       - name: est_departement_sdis33
         description: "Vrai pour la Gironde (territoire de compétence du commanditaire)."
 
+  - name: dim_territoire
+    description: >
+      Dimension territoire historisée (SCD type 2) : une version de commune de Gironde ou des Landes,
+      valable sur [valid_from, valid_to[. Construite depuis le COG (historique code-libellé +
+      événements), pas par dbt snapshot. Nouvelle version à chaque changement de nom ou de code ET à
+      chaque changement de territoire sans changement de nom (absorption, rétablissement). Chaque fait
+      daté se rattache à la version en vigueur à sa date (D44).
+    meta: {owner: "équipe projet UE01.A", source: "INSEE COG (historique 1943-2026, mouvements)", sensibilite: "aucune"}
+    columns:
+      - name: territoire_sk
+        description: "Clé de substitution de la version (md5 du code et de valid_from)."
+        data_tests: [{unique: {config: {severity: error}}}, {not_null: {config: {severity: error}}}]
+      - name: commune_code
+        description: "Code INSEE de la commune (clé naturelle, non unique : plusieurs versions)."
+        data_tests: [{not_null: {config: {severity: error}}}]
+      - name: commune_libelle
+        description: "Libellé valable pendant la version."
+      - name: departement_code
+        description: "Département (deux premiers caractères du code ; emprise 33 et 40)."
+      - name: valid_from
+        description: "Premier jour de validité (inclus)."
+        data_tests: [{not_null: {config: {severity: error}}}]
+      - name: valid_to
+        description: "Premier jour où la version n'est plus valide (exclu) ; NULL = en vigueur."
+      - name: est_version_courante
+        description: "Vrai pour la version en vigueur aujourd'hui."
+      - name: motif_debut_version
+        description: "Pourquoi la version commence : état initial du COG, nouveau libellé ou nouveau code, absorbe XXXXX, perd XXXXX."
+      - name: commune_code_2026
+        description: "Commune du COG 2026 qui succède à cette commune (table de succession)."
+
   - name: dim_commune
     description: "Dimension commune, géographie de décision 2026 (type 1). Gironde et Landes. L'historique des communes est dans dim_territoire (SCD2)."
     meta: {owner: "équipe projet UE01.A", source: "INSEE COG 2026, IGN ADMIN EXPRESS", sensibilite: "aucune"}
@@ -130,8 +161,13 @@ models:
           - relationships: {arguments: {to: ref('dim_date'), field: date_id}, config: {severity: error}}
       - name: date_alerte
         description: "Date de première alerte."
+      - name: territoire_sk
+        description: "Clé de la version de commune (dim_territoire, SCD2) en vigueur à la date du feu."
+        data_tests:
+          - not_null: {config: {severity: error}}
+          - relationships: {arguments: {to: ref('dim_territoire'), field: territoire_sk}, config: {severity: error}}
       - name: commune_code_a_date
-        description: "Code de la commune en vigueur à la date du feu (avec commune_version_debut : clé de la version, dim_territoire)."
+        description: "Code de la commune en vigueur à la date du feu."
       - name: commune_version_debut
         description: "Début de validité de la version de commune en vigueur à la date du feu."
       - name: commune_code_2026
@@ -278,6 +314,8 @@ models:
         description: "Départs cette semaine-là sur les 15 dernières campagnes. Additive."
       - name: nb_annees_avec_depart
         description: "Nombre d'années (sur 15) avec au moins un départ cette semaine."
+      - name: nb_departs_15_ans_3_semaines
+        description: "Départs sur 15 ans pendant la semaine et ses deux voisines (lissage, D45). Critère principal du rang."
       - name: surface_brulee_15_ans_ha
         description: "Surface brûlée cette semaine-là sur 15 ans (ha)."
       - name: fwi_moyen

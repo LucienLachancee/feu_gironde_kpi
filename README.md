@@ -14,7 +14,8 @@ uv venv .venv && uv pip install --python .venv/bin/python -r requirements.txt &&
 | `make build` | `dbt seed` + `dbt run` |
 | `make test` | tests dbt (`error` bloque, `warn` alerte) |
 | `make docs` | `dbt docs generate` (lineage) |
-| `make all` | les quatre dans l'ordre |
+| `make requetes` | exécute `dbt/analyses/` → `docs/modele/requetes_resultats.md` |
+| `make all` | les cinq dans l'ordre |
 | `make clean` | supprime la base et les artefacts dbt (garde `data/raw`) |
 
 Sources chargées (`ingestion/sources.py`) : BDIFF (33, 40), FWI Copernicus CEMS, Météo des forêts, COG

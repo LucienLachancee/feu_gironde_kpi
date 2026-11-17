@@ -19,11 +19,19 @@ agg as (
         avg(fwi)                                          as fwi_moyen,
         quantile_cont(fwi, 0.9)                           as fwi_p90
     from c group by all
+),
+lisse as (
+    -- lissage : semaine cible ± 1 (peu d'événements par commune et par semaine, D45)
+    select a.*,
+           sum(a.nb_departs_15_ans) over (
+               partition by a.commune_code order by a.semaine_iso rows between 1 preceding and 1 following
+           ) as nb_departs_15_ans_3_semaines
+    from agg a
 )
 select
-    a.*,
+    l.*,
     {{ debut }} as annee_debut_fenetre,
     {{ fin }}   as annee_fin_fenetre,
     rank() over (partition by departement_code, semaine_iso
-                 order by nb_departs_15_ans desc, coalesce(fwi_p90, 0) desc) as rang_departement
-from agg a
+                 order by nb_departs_15_ans_3_semaines desc, nb_departs_15_ans desc, coalesce(fwi_p90, 0) desc) as rang_departement
+from lisse l

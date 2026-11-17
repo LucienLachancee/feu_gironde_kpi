@@ -18,6 +18,7 @@ select
     md5(f.feu_id)                                        as feu_sk,
     cast(strftime(f.date_alerte, '%Y%m%d') as integer)   as date_id,
     f.date_alerte,
+    t.territoire_sk,                                     -- version de la commune en vigueur à la date (SCD2)
     f.commune_code                                       as commune_code_a_date,
     f.commune_version_debut,
     f.commune_code_2026,
@@ -40,3 +41,7 @@ left join {{ ref('dim_classe_fwi') }} cf on fwi.fwi >= cf.fwi_min and fwi.fwi < 
 left join {{ ref('int_meteo__danger_prevu_departement_jour') }} p
        on p.departement_code = f.departement_code and p.date_jour = f.date_alerte
 left join simultanes s on s.date_alerte = f.date_alerte
+left join {{ ref('dim_territoire') }} t
+       on t.commune_code = f.commune_code
+      and f.date_alerte >= t.valid_from
+      and (t.valid_to is null or f.date_alerte < t.valid_to)
