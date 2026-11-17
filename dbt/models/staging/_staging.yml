@@ -41,6 +41,10 @@ models:
               description: "QR04 : surface > 0 et ≤ 100 000 ha"
       - name: donnee_partielle
         description: "Vrai si la BDIFF qualifie la fiche de « données partielles ou non valides »."
+      - name: meme_commune_meme_minute
+        description: "Vrai si une autre fiche a la même commune et la même minute d'alerte (doublon possible, DQ05). Calculé depuis l'heure brute, qui n'est pas conservée."
+      - name: rang_identique
+        description: "Rang de la fiche parmi celles identiques sur commune + minute + surface (1 = fiche gardée ; > 1 = doublon probable, rejeté en T7)."
       - name: source_sha256
         description: "Empreinte du fichier BDIFF dont vient la ligne (traçabilité)."
 
@@ -280,3 +284,14 @@ models:
         description: "Population municipale publiée (habitants)."
       - name: population_totale
         description: "Population totale publiée (habitants)."
+
+  - name: stg_ign__departements_contours
+    description: "Contours généralisés (ADMIN EXPRESS COG CARTO 2026) de la Gironde et des départements voisins (16, 17, 24, 40, 47). Sert à exclure du rattachement par proximité les bâtiments situés dans un autre département (D33). Source : IGN."
+    meta: {owner: "équipe projet UE01.A", source: "IGN ADMIN EXPRESS COG CARTO 2026", sensibilite: "aucune"}
+    columns:
+      - name: departement_code
+        description: "Code département."
+        data_tests:
+          - unique: {config: {severity: error}}
+      - name: geom_l93
+        description: "Contour généralisé (EPSG:2154)."

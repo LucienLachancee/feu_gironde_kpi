@@ -45,3 +45,5 @@ sources:
         description: "INSEE, populations légales 2023 par commune (France)."
       - name: insee_population__departements
         description: "INSEE, populations légales 2023 par département (sert au test de non-perte)."
+      - name: ign_admin_express__departements
+        description: "ADMIN EXPRESS COG CARTO 2026 : contours des départements 16, 17, 24, 33, 40, 47 (exclusion des bâtiments hors Gironde, T7)."

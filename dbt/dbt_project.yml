@@ -12,6 +12,15 @@ analysis-paths: ["analyses"]
 target-path: "target"
 clean-targets: ["target", "dbt_packages"]
 
+vars:
+  # Paramètres de modélisation (journal D10, D35) : modifiables sans toucher au SQL,
+  # ex. `dbt run --vars '{seuil_grand_feu_ha: 500}'`.
+  seuil_grand_feu_ha: 100          # Q3 : « grand feu » (hypothèse à valider, M7)
+  distance_interface_m: 200        # Q4 : distance bâti / végétation inflammable (référence débroussaillement)
+  surface_min_massif_ha: 100       # Q4 : taille minimale d'un polygone de végétation inflammable
+  distance_rattachement_batiment_m: 100  # T7 : seuil de rapprochement bâtiment → commune voisine (contours généralisés)
+  fwi_grille: {nord: 45.75, sud: 43.25, ouest: -1.5, est: 0.5, pas: 0.25}
+
 models:
   feu_gironde:
     staging:

@@ -186,6 +186,8 @@ DDL = [
     *[ddl_text(table, cols) for _, table, cols in COG_FILES.values()],
     """create table if not exists raw.ign_admin_express__communes (code_insee varchar,
          code_insee_du_departement varchar, geom geometry, _source_id varchar not null, _sha256 varchar not null)""",
+    """create table if not exists raw.ign_admin_express__departements (code_insee varchar, geom geometry,
+         _source_id varchar not null, _sha256 varchar not null)""",
     """create table if not exists raw.ign_bdtopo__batiments (cleabs varchar, usage_1 varchar, centroide geometry,
          _source_id varchar not null, _sha256 varchar not null)""",
     """create table if not exists raw.ign_bdtopo__vegetation (cleabs varchar, nature varchar,
@@ -219,5 +221,10 @@ SOURCES: list[Source] = [
         "ign_admin_express__communes": "select code_insee, code_insee_du_departement, st_force2d(geometrie), ?, ? "
                                        "from st_read('{gpkg}', layer='commune') "
                                        "where code_insee_du_departement in ('33', '40')"}),
+    # Départements voisins : excluent du rattachement les bâtiments hors Gironde (D33, D37).
+    ign_source("ign_admin_express_departements", ADMINEXPRESS, "édition 2026-01-01", {
+        "ign_admin_express__departements": "select code_insee, st_force2d(geometrie), ?, ? "
+                                           "from st_read('{gpkg}', layer='departement') "
+                                           "where code_insee in ('16', '17', '24', '33', '40', '47')"}),
     *[make_cems(y) for y in CEMS_YEARS],
 ]
