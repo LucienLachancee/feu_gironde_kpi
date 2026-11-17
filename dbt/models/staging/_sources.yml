@@ -1,0 +1,47 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    description: >
+      Couche raw : copie fidèle des fichiers sources (colonnes en texte), chargée par `make ingest`
+      (ingestion/). Chaque ligne porte `_source_id` et `_sha256` (version du fichier). Zone à accès
+      restreint (docs/minimisation.md). Une version déjà chargée (même empreinte) n'est jamais rechargée.
+    tables:
+      - name: ingestion_registry
+        description: "Registre des fichiers chargés : une ligne par (source, empreinte SHA-256), avec la provenance (URL, date, licence, millésime, chemin du fichier brut)."
+        columns:
+          - name: source_id
+            description: "Identifiant de la source (ex. bdiff, cems_fwi_2022, meteo_forets_2026)."
+          - name: sha256
+            description: "Empreinte SHA-256 du fichier brut ; clé d'idempotence."
+          - name: loaded_at
+            description: "Horodatage UTC du chargement en raw."
+      - name: load_log
+        description: "Journal de chargement : une ligne par tentative (loaded, skipped_known_hash, skipped_immutable, unavailable, error). Il grossit à chaque exécution, les données non."
+      - name: bdiff__incendies
+        description: "BDIFF, export du portail : un feu par ligne, Gironde et Landes, 2006 → N−1 (fiche 01). Licence contradictoire (O04)."
+      - name: cems__fwi
+        description: "FWI CEMS (réanalyse ERA5), aplati depuis le NetCDF : une ligne par (jour, maille 0,25°). Vide si aucune clé Copernicus (O06)."
+      - name: meteo_forets__bulletins
+        description: "Météo des forêts : niveaux J+1 et J+2 par département et date d'émission, saisons 2024 → ; schéma variable selon l'année (fiche 03)."
+      - name: insee_cog__communes
+        description: "COG 2026 : communes et assimilées au 01/01/2026."
+      - name: insee_cog__communes_historique
+        description: "COG : couples code-libellé de commune depuis 1943 avec période de validité."
+      - name: insee_cog__mouvements
+        description: "COG : événements sur les communes (fusions, changements de nom…) depuis 1943."
+      - name: insee_cog__departements
+        description: "COG 2026 : départements."
+      - name: ign_admin_express__communes
+        description: "ADMIN EXPRESS COG CARTO 2026 : contours généralisés des communes 33 et 40 (Lambert 93). Seules les colonnes utiles sont chargées (D25)."
+      - name: ign_bdtopo__batiments
+        description: "BD TOPO 3.5 D033 (édition 2026-09-15) : bâtiments en service, centroïde et usage seulement (D27). Contient une marge sur les départements voisins (DQ10)."
+      - name: ign_bdtopo__vegetation
+        description: "BD TOPO 3.5 D033 : zones de végétation (nature, date de modification, géométrie)."
+      - name: insee_tourisme__capacites
+        description: "INSEE, capacités d'hébergement touristique 2026 (géographie 2026), format long SDMX, tous niveaux géographiques."
+      - name: insee_population__communes
+        description: "INSEE, populations légales 2023 par commune (France)."
+      - name: insee_population__departements
+        description: "INSEE, populations légales 2023 par département (sert au test de non-perte)."

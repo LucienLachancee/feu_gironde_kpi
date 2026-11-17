@@ -6,3 +6,5 @@ feu_gironde:
       type: duckdb
       path: "{{ env_var('FEU_DUCKDB_PATH', 'data/warehouse/feu_gironde.duckdb') }}"
       threads: 4
+      extensions:
+        - spatial

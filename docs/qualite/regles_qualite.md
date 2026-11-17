@@ -46,3 +46,4 @@ Action : **bloquer** = test dbt `severity: error` ; **alerter** = `severity: war
 | QT4 | `nombre_de_logements` vide pour 52 % des bâtiments | L'interface forêt-habitat compte des bâtiments, pas des logements, pour l'interface forêt-habitat. |
 | QT5 | Saison seulement pour la Météo des forêts | Propriété du dispositif, pas une erreur : l'absence est codée `inconnu`. |
 | QT6 | FWI sur des mailles marines | Exclues par construction (rattachement par centroïde de commune). |
+| QT7 | Période de durée nulle dans l'historique du COG (2 communes hors emprise) | Représentation INSEE d'un changement de département suivi d'une fusion le même jour (D31) ; exclue de la dimension territoire. |

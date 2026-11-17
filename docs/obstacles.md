@@ -63,3 +63,19 @@
 - **Impact** : nul : sources déjà candidates au rejet (qualité non garantie ; hors emprise).
 - **Contournement** : rejet argumenté dans les fiches 05 et 13.
 - **Statut** : documenté.
+
+## O09 — Coupures pendant le téléchargement des archives IGN (T6)
+
+- **Constat** : `ChunkedEncodingError: IncompleteRead(13778030 bytes read, 50355913 more expected)` sur ADMIN EXPRESS (64 Mo) et `SSLError: record layer failure` sur la BD TOPO (602 Mo), au premier essai.
+- **Cause** : coupure réseau ou serveur en cours de transfert (non reproduite au second essai).
+- **Impact** : archives incomplètes, chargement impossible.
+- **Contournement** : `http_download` reprend le transfert (en-tête `Range`), jusqu'à 6 tentatives, et vérifie la taille reçue. Éditions IGN datées dans l'URL non retéléchargées une fois chargées (`skipped_immutable`).
+- **Statut** : résolu.
+
+## O10 — File d'attente Copernicus bloquée et requêtes orphelines (T6)
+
+- **Constat** : à 11 h, aucune requête FWI démarrée depuis plus de 30 min (statut « accepted ») ; au commit T7, les 21 requêtes annuelles toujours « accepted » (la plus ancienne depuis 10 h 33). Deux requêtes orphelines, créées par des tests interrompus en T2 (10:08 et 10:18), restent en file, à annuler depuis l'espace EWDS du compte du projet ; sinon expiration d'elles-mêmes (délai `non vérifié`).
+- **Cause** : file d'attente côté Copernicus (non maîtrisée par le pipeline).
+- **Impact** : FWI indisponible au moment des commits T6 et T7.
+- **Contournement** (`ingestion/cems.py`) : identifiant de chaque requête mémorisé et réutilisé (aucune requête en double) ; soumission de toutes les années d'abord ; attente plafonnée (`CEMS_MAX_WAIT`, 900 s par défaut) ; au-delà, année journalisée `unavailable` et reprise au `make ingest` suivant. Sans FWI, le pipeline reste vert : `stg_cems__fwi` vide, QR33 en alerte.
+- **Statut** : contourné.
