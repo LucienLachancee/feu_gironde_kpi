@@ -2,7 +2,7 @@
 -- Seuil var('seuil_grand_feu_ha') = 100 ha (hypothèse). Gironde + Landes, 2006-2025.
 -- Règle proposée : demander des renforts extra-départementaux la veille quand on attend une journée
 -- dont la tranche de feux simultanés a un taux de grands feux au moins double du taux moyen.
--- Limite : FWI non chargé (O10) → la dimension « niveau de danger » manque ; 26 grands feux en 20 ans.
+-- Limite : 26 grands feux en 20 ans. Le niveau de danger est traité dans la requête Q3 (danger) qui suit.
 with t as (
     select tranche_feux_simultanes,
            sum(nb_feux) as nb_feux, sum(nb_grands_feux) as nb_grands_feux,

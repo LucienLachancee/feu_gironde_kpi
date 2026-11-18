@@ -187,7 +187,7 @@ models:
       - name: est_grand_feu
         description: "surface_ha ≥ var('seuil_grand_feu_ha')."
       - name: fwi_jour
-        description: "FWI de la maille le jour de l'alerte (danger observé). Non additif. NULL tant que le FWI n'est pas chargé (O10)."
+        description: "FWI de la maille le jour de l'alerte (danger observé). Non additif. Réanalyse disponible jusqu'au 31/08/2026 ; NULL si le FWI n'est pas chargé (pipeline sans clé Copernicus)."
       - name: classe_fwi_code
         description: "Classe de danger FWI du jour."
       - name: niveau_prevu_veille
@@ -451,3 +451,33 @@ models:
         description: "Les deux à la fois → candidate à des moyens de protection pré-affectés."
       - name: rang_batiments_exposes
         description: "Rang par nombre de bâtiments exposés (1 = plus exposée)."
+      - name: date_reference
+        description: "Date de référence de la photographie (millésime des sources)."
+      - name: date_id
+        description: "Clé date de la date de référence."
+      - name: departement_code
+        description: "Département (33)."
+      - name: surface_commune_ha
+        description: "Surface du contour (ha). Additive."
+      - name: surface_vegetation_ha
+        description: "Surface de végétation BD TOPO (ha). Additive."
+      - name: surface_vegetation_inflammable_ha
+        description: "Surface de végétation inflammable (ha). Additive. KPI « surface de forêt inflammable par commune »."
+      - name: nb_batiments
+        description: "Bâtiments en service rattachés à la commune. Additive."
+      - name: nb_batiments_exposes
+        description: "Bâtiments à moins de 200 m d'un massif inflammable ≥ 100 ha. Additive."
+      - name: nb_batiments_residentiels
+        description: "Bâtiments résidentiels. Additive."
+      - name: nb_batiments_residentiels_exposes
+        description: "Bâtiments résidentiels exposés. Additive."
+      - name: population_municipale
+        description: "Population municipale (habitants). Semi-additive (entre communes, pas dans le temps)."
+      - name: annee_recensement
+        description: "Millésime de la population."
+      - name: capacite_accueil_personnes
+        description: "Capacité d'hébergement marchand convertie en personnes (hypothèses D36). Semi-additive."
+      - name: emplacements_camping
+        description: "Emplacements de camping (passage + année). Semi-additive."
+      - name: annee_hebergement
+        description: "Millésime de l'hébergement touristique."

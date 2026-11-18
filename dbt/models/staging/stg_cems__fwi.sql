@@ -4,7 +4,7 @@ with source as (
 )
 select
     valid_date                                                as date_jour,
-    printf('%.2f_%.2f', latitude, longitude)                 as maille_id,
+    printf('%.2f_%.2f', latitude + 0.0, longitude + 0.0)     as maille_id,  -- + 0.0 : pas de « -0.00 » (O11)
     latitude,
     longitude,
     fwinx                                                     as fwi,

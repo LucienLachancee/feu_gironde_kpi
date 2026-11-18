@@ -12,4 +12,7 @@ services:
       # Clé Copernicus EWDS (facultative) : à définir dans l'environnement ou dans un .env non commité.
       CDSAPI_URL: ${CDSAPI_URL:-}
       CDSAPI_KEY: ${CDSAPI_KEY:-}
+    # Site dbt docs (lineage) : docker compose run --rm --service-ports app make docs-serve
+    ports:
+      - "8080:8080"
     command: make all

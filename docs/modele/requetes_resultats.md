@@ -31,9 +31,9 @@
 | 33338 | Prignac-en-Médoc | 1943-01-01 | 2019-01-01 | 33055 | Blaignan-Prignac | 3 | 3.01 |
 | 33091 | Cantenac | 1943-01-01 | 2017-01-01 | 33268 | Margaux-Cantenac | 4 | 0.52 |
 | 33268 | Margaux-Cantenac | 2017-01-01 | — | 33268 | Margaux-Cantenac | 3 | 0.42 |
-| 40107 | Garrosse | 1943-01-01 | 2019-01-01 | 40197 | Morcenx-la-Nouvelle | 3 | 133.03 |
-| 40009 | Arjuzanx | 1943-01-01 | 2019-01-01 | 40197 | Morcenx-la-Nouvelle | 6 | 4.60 |
 | 40302 | Sindères | 1943-01-01 | 2019-01-01 | 40197 | Morcenx-la-Nouvelle | 3 | 1.07 |
+| 40009 | Arjuzanx | 1943-01-01 | 2019-01-01 | 40197 | Morcenx-la-Nouvelle | 6 | 4.60 |
+| 40107 | Garrosse | 1943-01-01 | 2019-01-01 | 40197 | Morcenx-la-Nouvelle | 3 | 133.03 |
 | 40197 | Morcenx-la-Nouvelle | 2019-01-01 | — | 40197 | Morcenx-la-Nouvelle | 8 | 3.35 |
 | 33409 | Saint-Genis-du-Bois | 1943-01-01 | 2025-01-01 | 33008 | Porte-de-Benauge | 1 | 1.00 |
 | 33092 | Cantois | 1943-01-01 | 2019-01-01 | 33008 | Porte-de-Benauge | 1 | 0.15 |
@@ -74,7 +74,7 @@
 > Seuil var('seuil_grand_feu_ha') = 100 ha (hypothèse). Gironde + Landes, 2006-2025.
 > Règle proposée : demander des renforts extra-départementaux la veille quand on attend une journée
 > dont la tranche de feux simultanés a un taux de grands feux au moins double du taux moyen.
-> Limite : FWI non chargé (O10) → la dimension « niveau de danger » manque ; 26 grands feux en 20 ans.
+> Limite : 26 grands feux en 20 ans. Le niveau de danger est traité dans la requête Q3 (danger) qui suit.
 
 | tranche_feux_simultanes | nb_feux | nb_grands_feux | taux_grands_feux_pct | taux_moyen_pct | surface_moyenne_ha | decision_proposee |
 |---|---|---|---|---|---|---|
@@ -127,3 +127,22 @@
 |---|---|---|---|---|---|---|
 | 2006-2015 | 10 | 74.60 | 71.50 | 9.90 | 2169 | — |
 | 2016-2025 | 10 | 101.20 | 96.00 | 7.90 | 1379 | calendrier juillet-août |
+
+## Requête décisionnelle Q3 (danger) — « À partir de quel niveau de danger un départ devient-il grand ? »
+
+`dbt/analyses/d5_q3_seuil_danger_fwi.sql`
+
+> Taux de feux de plus de var('seuil_grand_feu_ha') ha (hypothèse : 100 ha) par classe FWI du jour,
+> Gironde + Landes, 2006-2025. Classes FWI EFFIS non vérifiées (D42). FWI = réanalyse (danger observé),
+> donc proxy du danger prévu la veille (DQ08, M2).
+> Règle proposée : demander les renforts la veille quand la classe de danger attendue a un taux de grands
+> feux au moins double du taux moyen ; à croiser avec le nombre de feux simultanés (requête Q3 ci-dessus).
+
+| classe_fwi | nb_feux | nb_grands_feux | taux_grands_feux_pct | taux_moyen_pct | surface_moyenne_ha | decision_proposee |
+|---|---|---|---|---|---|---|
+| très faible | 1211 | 1 | 0.08 | 0.48 | 0.94 | moyens propres |
+| faible | 1059 | 3 | 0.28 | 0.48 | 1.60 | moyens propres |
+| modéré | 1555 | 6 | 0.39 | 0.48 | 7.15 | moyens propres |
+| élevé | 1409 | 13 | 0.92 | 0.48 | 12.93 | moyens propres |
+| très élevé | 180 | 1 | 0.56 | 0.48 | 3.01 | moyens propres |
+| extrême | 39 | 2 | 5.13 | 0.48 | 186.90 | renforts la veille |

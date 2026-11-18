@@ -23,6 +23,7 @@ Action : **bloquer** = test dbt `severity: error` ; **alerter** = `severity: war
 | QR32 | FWI | grille complète : 99 mailles chaque jour chargé | 0 jour incomplet | alerter | — | T6 |
 | QR33 | FWI | dernière date ≥ aujourd'hui − 30 jours | — | alerter | DQ08 | T6 |
 | QR34 | FWI | chaque commune de Gironde et des Landes a une maille | 0 commune sans maille | bloquer | DQ09 | T7 |
+| QR35 | FWI | toute maille rattachée à une commune existe dans la grille FWI chargée | 0 maille absente | bloquer | O11 | T10 |
 | QR40 | COG | périodes d'un même code sans chevauchement | 0 | bloquer | — | T6-T9 |
 | QR41 | COG | `date_fin` > `date_debut` | 0 | bloquer | — | T6 |
 | QR42 | COG | au plus une période ouverte par code | 0 | bloquer | — | T6 |

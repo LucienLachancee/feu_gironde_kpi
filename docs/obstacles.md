@@ -79,3 +79,12 @@
 - **Impact** : FWI indisponible au moment des commits T6 et T7.
 - **Contournement** (`ingestion/cems.py`) : identifiant de chaque requête mémorisé et réutilisé (aucune requête en double) ; soumission de toutes les années d'abord ; attente plafonnée (`CEMS_MAX_WAIT`, 900 s par défaut) ; au-delà, année journalisée `unavailable` et reprise au `make ingest` suivant. Sans FWI, le pipeline reste vert : `stg_cems__fwi` vide, QR33 en alerte.
 - **Statut** : contourné.
+- **Résolution (T10)** : le 18/11/2026, les 21 requêtes étaient « successful ». Le `make all` suivant a repris les identifiants mémorisés (aucune resoumission) et chargé 747 252 valeurs FWI (99 mailles × 7 548 jours, du 01/01/2006 au 31/08/2026 : le jeu consolidé s'arrête fin août 2026). Statut : résolu. QR33 reste en alerte, à juste titre : dernière date FWI (31/08/2026) à plus de 30 jours (O06). Les deux requêtes orphelines restent en file.
+
+## O11 — Zéro négatif dans l'identifiant de maille FWI : 168 feux sans danger (T10)
+
+- **Constat** : FWI chargé, 168 feux sur 5 453 (3 %) restaient sans FWI, toutes années, tous près du méridien de Greenwich (est de la Gironde et des Landes). Requête `select f.commune_code_2026, m.maille_id from fct_departs_feu f join dim_commune m … where f.fwi_jour is null` → mailles `44.50_-0.00`, `45.00_-0.00` ; le FWI contient `44.50_0.00`.
+- **Cause** : `round(longitude / 0.25) * 0.25` donne un zéro négatif pour une longitude légèrement négative (−0,1°), que `printf('%.2f')` écrit `-0.00` : les identifiants ne se joignent plus. QR34 vérifie que chaque commune a une maille, pas que cette maille existe dans le FWI.
+- **Impact** (évité) : Q3 calculée sur 97 % des feux, en perdant systématiquement l'est du département (biais géographique) ; Q1 affichant ces communes en danger « inconnu ».
+- **Contournement** : `+ 0.0` après l'arrondi dans la table de correspondance et le staging FWI ; nouveau test QR35 (bloquer) : toute maille rattachée à une commune existe dans la grille FWI. Résultat : 5 453 feux sur 5 453 ont un FWI. Une jointure sans perte de lignes peut perdre l'information : le taux de valeurs rapprochées se teste, pas seulement le nombre de lignes.
+- **Statut** : résolu.

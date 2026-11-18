@@ -67,6 +67,32 @@ models:
         description: "Début de validité de la version de commune en vigueur à la date du feu (avec commune_code, clé de la version)."
       - name: motif_rejet
         description: "NULL si consolidé ; sinon doublon_probable, commune_inconnue_a_la_date, successeur_2026_introuvable_ou_ambigu."
+      - name: annee
+        description: "Année de campagne."
+      - name: numero
+        description: "Numéro BDIFF dans la campagne."
+      - name: departement_code
+        description: "Département (33 ou 40)."
+      - name: commune_code
+        description: "Code commune tel que saisi dans la BDIFF (en vigueur à la date du feu)."
+      - name: date_alerte
+        description: "Date de première alerte."
+      - name: surface_ha
+        description: "Surface parcourue (ha). Additive."
+      - name: donnee_partielle
+        description: "Fiche « données partielles ou non valides » selon la BDIFF."
+      - name: meme_commune_meme_minute
+        description: "Autre fiche même commune, même minute, surface différente : gardée et signalée."
+      - name: rang_identique
+        description: "Rang de la fiche parmi les fiches strictement identiques (commune + minute + surface) ; 1 = fiche gardée, > 1 = doublon probable (survivance D34)."
+      - name: source_sha256
+        description: "Empreinte du fichier source (provenance)."
+      - name: commune_code_2026
+        description: "Commune du COG 2026 qui succède à la commune du feu ; NULL si introuvable ou ambiguë."
+      - name: est_ambigu
+        description: "Vrai si plusieurs communes 2026 succèdent à la commune du feu (feu non rattaché, envoyé en rejet)."
+      - name: maille_id
+        description: "Maille FWI de la commune 2026."
 
   - name: int_bdiff__feux_consolides
     description: >
