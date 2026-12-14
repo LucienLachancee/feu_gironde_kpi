@@ -1,0 +1,287 @@
+version: 2
+
+# Consolidation (T7) : tables de correspondance, rapprochements, règles de survivance, rejets.
+# Jointures sur des codes (ou des géométries), jamais sur des libellés.
+
+models:
+  - name: int_territoire__succession_communes
+    description: >
+      Table de correspondance : code commune historique (Gironde, Landes, depuis 1943) → commune du
+      COG 2026 qui lui succède, en suivant les événements de fusion et de recodage du COG. Un code
+      qui aboutirait à plusieurs communes (scission) est marqué ambigu et n'est pas rattaché.
+    meta: {owner: "équipe projet UE01.A", source: "INSEE COG (historique, mouvements)", sensibilite: "aucune"}
+    columns:
+      - name: commune_code_historique
+        description: "Code commune ayant existé (type COM)."
+        data_tests:
+          - unique: {config: {severity: error}}
+      - name: commune_code_2026
+        description: "Commune du COG 2026 qui lui succède (lui-même s'il existe encore)."
+        data_tests:
+          - not_null: {config: {severity: error}}
+          - relationships:
+              arguments: {to: ref('stg_insee__cog_communes'), field: commune_code}
+              config: {severity: error}
+      - name: nb_etapes
+        description: "Nombre d'événements traversés (0 = code toujours en vigueur)."
+      - name: est_ambigu
+        description: "Vrai si plusieurs communes 2026 sont atteignables (non rattaché)."
+
+  - name: int_meteo__correspondance_commune_maille
+    description: >
+      Table de correspondance : commune (COG 2026, 33 et 40) → maille FWI de 0,25° dont le centre est
+      le plus proche du centroïde de la commune (D33). Calculée depuis la définition de la grille.
+    meta: {owner: "équipe projet UE01.A", source: "IGN ADMIN EXPRESS + grille CEMS", sensibilite: "aucune"}
+    columns:
+      - name: commune_code
+        description: "Code commune (COG 2026)."
+        data_tests:
+          - unique: {config: {severity: error}}
+      - name: departement_code
+        description: "Code département."
+      - name: maille_latitude
+        description: "Latitude du centre de la maille (degrés)."
+      - name: maille_longitude
+        description: "Longitude du centre de la maille (degrés)."
+      - name: maille_id
+        description: "Identifiant de maille, même format que stg_cems__fwi.maille_id."
+      - name: ecart_degres
+        description: "Distance centroïde → centre de maille (degrés) ; ≤ 0,177 par construction."
+        data_tests:
+          - valeur_entre: {arguments: {min_value: 0, max_value: 0.18}, config: {severity: error}}
+      - name: dans_la_grille
+        description: "Vrai si la maille appartient à la grille téléchargée."
+
+  - name: int_bdiff__feux_rapprochement
+    description: >
+      Tous les feux de staging, rapprochés de la version de commune en vigueur à leur date, de leur
+      commune 2026 et de leur maille, avec un motif de rejet éventuel. Base commune des feux
+      consolidés et de la table de rejet (non-perte par construction).
+    meta: {owner: "équipe projet UE01.A", source: "BDIFF + INSEE COG", sensibilite: "indirecte (commune + date)"}
+    columns:
+      - name: feu_id
+        description: "Identifiant BDIFF du feu."
+        data_tests:
+          - unique: {config: {severity: error}}
+      - name: commune_version_debut
+        description: "Début de validité de la version de commune en vigueur à la date du feu (avec commune_code, clé de la version)."
+      - name: motif_rejet
+        description: "NULL si consolidé ; sinon doublon_probable, commune_inconnue_a_la_date, successeur_2026_introuvable_ou_ambigu."
+      - name: annee
+        description: "Année de campagne."
+      - name: numero
+        description: "Numéro BDIFF dans la campagne."
+      - name: departement_code
+        description: "Département (33 ou 40)."
+      - name: commune_code
+        description: "Code commune tel que saisi dans la BDIFF (en vigueur à la date du feu)."
+      - name: date_alerte
+        description: "Date de première alerte."
+      - name: surface_ha
+        description: "Surface parcourue (ha). Additive."
+      - name: donnee_partielle
+        description: "Fiche « données partielles ou non valides » selon la BDIFF."
+      - name: meme_commune_meme_minute
+        description: "Autre fiche même commune, même minute, surface différente : gardée et signalée."
+      - name: rang_identique
+        description: "Rang de la fiche parmi les fiches strictement identiques (commune + minute + surface) ; 1 = fiche gardée, > 1 = doublon probable (survivance D34)."
+      - name: source_sha256
+        description: "Empreinte du fichier source (provenance)."
+      - name: commune_code_2026
+        description: "Commune du COG 2026 qui succède à la commune du feu ; NULL si introuvable ou ambiguë."
+      - name: est_ambigu
+        description: "Vrai si plusieurs communes 2026 succèdent à la commune du feu (feu non rattaché, envoyé en rejet)."
+      - name: maille_id
+        description: "Maille FWI de la commune 2026."
+
+  - name: int_bdiff__feux_consolides
+    description: >
+      Un feu par ligne, après survivance (D34) : doublons stricts (commune + minute + surface)
+      réduits à la première fiche ; feux rattachés à la commune à date, à la commune 2026 et à la
+      maille FWI. Source : BDIFF (bdiff.agriculture.gouv.fr), campagnes 2006 → N−1 (Saumos 2026 absent).
+    meta: {owner: "équipe projet UE01.A", source: "BDIFF + INSEE COG + IGN", sensibilite: "indirecte (commune + date)"}
+    columns:
+      - name: feu_id
+        description: "Identifiant BDIFF (année-numéro)."
+        data_tests:
+          - unique: {config: {severity: error}}
+          - not_null: {config: {severity: error}}
+      - name: annee
+        description: "Année de campagne."
+      - name: numero
+        description: "Numéro BDIFF dans la campagne."
+      - name: departement_code
+        description: "Département (33 ou 40)."
+      - name: commune_code
+        description: "Code commune en vigueur à la date du feu."
+      - name: commune_version_debut
+        description: "Début de la version de commune en vigueur à la date du feu."
+        data_tests:
+          - not_null: {config: {severity: error}}
+      - name: commune_code_2026
+        description: "Commune du COG 2026 qui succède à la commune du feu."
+        data_tests:
+          - not_null: {config: {severity: error}}
+      - name: maille_id
+        description: "Maille FWI de la commune 2026."
+        data_tests:
+          - not_null: {config: {severity: error}}
+      - name: date_alerte
+        description: "Date de première alerte."
+      - name: surface_ha
+        description: "Surface parcourue (ha). Additive."
+      - name: est_grand_feu
+        description: "Vrai si surface_ha ≥ var('seuil_grand_feu_ha') (100 ha par défaut, hypothèse M7)."
+      - name: donnee_partielle
+        description: "Fiche « données partielles ou non valides » selon la BDIFF."
+      - name: meme_commune_meme_minute
+        description: "Autre fiche même commune, même minute, surface différente : gardée et signalée."
+      - name: source_sha256
+        description: "Empreinte du fichier source."
+
+  - name: int_ign__batiments_rapprochement
+    description: >
+      Chaque bâtiment de la livraison BD TOPO D033 rattaché à une commune de Gironde (contenu, ou au
+      plus proche à moins de 100 m s'il n'est dans aucun département), ou rejeté (hors_gironde :
+      situé dans un département voisin ; hors_contours). Règle et seuil : D33.
+    meta: {owner: "équipe projet UE01.A", source: "IGN BD TOPO + ADMIN EXPRESS", sensibilite: "indirecte (un point = un foyer) — intermédiaire seulement"}
+    columns:
+      - name: batiment_id
+        description: "Identifiant IGN."
+        data_tests:
+          - unique: {config: {severity: error}}
+      - name: usage_principal
+        description: "Usage principal BD TOPO."
+      - name: centroide_l93
+        description: "Centroïde (EPSG:2154)."
+      - name: commune_code
+        description: "Commune de Gironde (COG 2026) ; NULL si rejeté."
+      - name: methode_rattachement
+        description: "contenu | plus_proche | NULL."
+      - name: distance_rattachement_m
+        description: "Distance au contour de la commune (m) pour un rattachement au plus proche."
+      - name: motif_rejet
+        description: "hors_gironde | hors_contours | NULL."
+      - name: departement_voisin
+        description: "Département voisin contenant le bâtiment (rejet hors_gironde)."
+
+  - name: int_ign__vegetation_inflammable
+    description: >
+      Polygones de végétation inflammable (seed ref_nature_vegetation) d'au moins
+      var('surface_min_massif_ha') ha : les massifs pris en compte pour l'interface forêt-habitat
+      (D35). Approximation : un polygone BD TOPO = un massif.
+    meta: {owner: "équipe projet UE01.A", source: "IGN BD TOPO", sensibilite: "aucune"}
+    columns:
+      - name: vegetation_id
+        description: "Identifiant IGN."
+        data_tests:
+          - unique: {config: {severity: error}}
+      - name: nature_vegetation
+        description: "Nature (inflammable selon le seed)."
+      - name: surface_ha
+        description: "Surface du polygone (ha)."
+      - name: date_modification
+        description: "Dernière modification IGN (souvent vide, QT3)."
+      - name: geom_l93
+        description: "Polygone (EPSG:2154)."
+
+  - name: int_ign__batiments_exposes
+    description: >
+      Bâtiments rattachés à la Gironde, avec l'indicateur d'exposition : à moins de
+      var('distance_interface_m') m (200 m) d'un massif inflammable. Grain : un bâtiment. Jamais
+      publié à ce grain (D27).
+    meta: {owner: "équipe projet UE01.A", source: "IGN BD TOPO", sensibilite: "indirecte — intermédiaire seulement"}
+    columns:
+      - name: batiment_id
+        description: "Identifiant IGN."
+        data_tests:
+          - unique: {config: {severity: error}}
+      - name: commune_code
+        description: "Commune de Gironde (COG 2026)."
+      - name: usage_principal
+        description: "Usage principal."
+      - name: est_expose
+        description: "Vrai si le centroïde est à moins de 200 m d'un massif inflammable."
+
+  - name: int_ign__vegetation_par_commune
+    description: "Surface de végétation par commune de Gironde (COG 2026) et par nature, par intersection des polygones avec les contours généralisés. Grain : commune × nature. Mesure additive (ha)."
+    meta: {owner: "équipe projet UE01.A", source: "IGN BD TOPO + ADMIN EXPRESS", sensibilite: "aucune"}
+    data_tests:
+      - unicite_combinee:
+          arguments: {combination_of_columns: ['commune_code', 'nature_vegetation']}
+          config: {severity: error}
+    columns:
+      - name: commune_code
+        description: "Commune (COG 2026)."
+      - name: nature_vegetation
+        description: "Nature de végétation BD TOPO."
+        data_tests:
+          - relationships:
+              arguments: {to: ref('ref_nature_vegetation'), field: nature_vegetation}
+              config: {severity: error}
+              description: "Toute nature BD TOPO est classée dans le seed (sinon elle échapperait au calcul d'inflammabilité)."
+      - name: surface_ha
+        description: "Surface de végétation dans la commune (ha)."
+
+  - name: int_meteo__danger_prevu_departement_jour
+    description: "Niveau de danger Météo des forêts prévu pour un jour, annoncé la veille (J+1) et l'avant-veille (J+2). Grain : département × jour cible. Absence de ligne = inconnu (D22)."
+    meta: {owner: "équipe projet UE01.A", source: "Météo-France", sensibilite: "aucune"}
+    data_tests:
+      - unicite_combinee:
+          arguments: {combination_of_columns: ['departement_code', 'date_jour']}
+          config: {severity: error}
+    columns:
+      - name: departement_code
+        description: "Code département."
+      - name: date_jour
+        description: "Jour auquel s'applique la prévision."
+      - name: niveau_prevu_veille
+        description: "Niveau annoncé la veille (1 à 4) ; NULL si pas de bulletin la veille."
+      - name: niveau_prevu_avant_veille
+        description: "Niveau annoncé l'avant-veille (1 à 4)."
+
+  - name: int_insee__capacite_accueil_communes
+    description: "Capacités d'hébergement marchand par commune et millésime, et leur conversion en personnes (coefficients hypothétiques du seed ref_coefficients_hebergement). Proxy partiel de la population saisonnière (M4) : sans résidences secondaires."
+    meta: {owner: "équipe projet UE01.A", source: "INSEE DS_TOUR_CAP", sensibilite: "faible"}
+    data_tests:
+      - unicite_combinee:
+          arguments: {combination_of_columns: ['commune_code', 'annee']}
+          config: {severity: error}
+    columns:
+      - name: commune_code
+        description: "Commune (géographie 2026)."
+      - name: annee
+        description: "Millésime."
+      - name: chambres_hotel
+        description: "Chambres d'hôtel."
+      - name: lits_hebergement_collectif
+        description: "Lits en hébergement collectif (villages vacances, résidences de tourisme, auberges)."
+      - name: emplacements_camping_passage
+        description: "Emplacements de camping offerts à la clientèle de passage."
+      - name: emplacements_camping_annee
+        description: "Emplacements de camping loués à l'année."
+      - name: nb_campings
+        description: "Nombre de terrains de camping."
+      - name: capacite_accueil_personnes
+        description: "Capacité d'accueil marchande en personnes (hypothèses : 2 par chambre, 3 par emplacement, 1 par lit). Additive entre communes à millésime fixé."
+
+  - name: int_rejets
+    description: >
+      Table de rejet unifiée : toute ligne qui ne se rapproche pas d'un référentiel (source, clé,
+      motif, détail, mesure). Sert aux tests de non-perte (NP01, NP02) et au rapport de qualité.
+    meta: {owner: "équipe projet UE01.A", source: "toutes", sensibilite: "indirecte (identifiants de bâtiments et de feux)"}
+    columns:
+      - name: source
+        description: "Source de la ligne rejetée."
+      - name: cle
+        description: "Clé naturelle de la ligne rejetée."
+      - name: motif
+        description: "Motif de rejet."
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['doublon_probable', 'commune_inconnue_a_la_date', 'successeur_2026_introuvable_ou_ambigu', 'hors_gironde', 'hors_contours', 'departement_inconnu', 'commune_absente_cog_2026', 'maille_hors_grille']}
+              config: {severity: error}
+      - name: detail
+        description: "Contexte lisible du rejet."
+      - name: mesure
+        description: "Mesure portée par la ligne rejetée (surface en ha pour un feu, 1 pour un bâtiment…), pour la réconciliation des totaux."

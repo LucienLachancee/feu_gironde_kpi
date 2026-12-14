@@ -1,0 +1,297 @@
+version: 2
+
+# Un modèle par table source, sans jointure (convention du projet). Typage, renommage, normalisation des codes,
+# minimisation (docs/minimisation.md). Les identifiants QRnn renvoient à docs/qualite/regles_qualite.md.
+
+models:
+  - name: stg_bdiff__incendies
+    description: >
+      Un feu de forêt par ligne (BDIFF, Gironde et Landes, campagnes 2006 → N−1). Version courante
+      de l'export uniquement. Minimisé : sans heure, sans cause, sans libellé de commune, sans
+      composantes de surface ni victimes (D26). Source : BDIFF, bdiff.agriculture.gouv.fr.
+    meta: {owner: "équipe projet UE01.A", source: "BDIFF (MASA/IGN)", sensibilite: "indirecte (commune + date)"}
+    columns:
+      - name: feu_id
+        description: "Identifiant du feu dans la BDIFF : année-numéro. Clé naturelle (QR01)."
+        data_tests:
+          - unique: {config: {severity: error}}
+          - not_null: {config: {severity: error}}
+      - name: annee
+        description: "Année de la campagne BDIFF."
+      - name: numero
+        description: "Numéro du feu dans la campagne (non unique seul)."
+      - name: departement_code
+        description: "Code département (33 ou 40)."
+        data_tests:
+          - accepted_values: {arguments: {values: ['33', '40']}, config: {severity: error}}
+      - name: commune_code
+        description: "Code INSEE de la commune de départ, **en vigueur à la date du feu** (pas forcément au COG 2026, DQ03)."
+        data_tests:
+          - not_null: {config: {severity: error}}
+      - name: date_alerte
+        description: "Date de première alerte au CODIS (heure retirée, D26). Fuseau : non précisé par la source (`non vérifié`)."
+        data_tests:
+          - not_null: {config: {severity: error}}
+      - name: surface_ha
+        description: "Surface totale parcourue par le feu, en hectares (m² source / 10 000). Mesure additive entre feux."
+        data_tests:
+          - valeur_entre:
+              arguments: {min_value: 0, max_value: 100000, strict_min: true}
+              config: {severity: error}
+              description: "QR04 : surface > 0 et ≤ 100 000 ha"
+      - name: donnee_partielle
+        description: "Vrai si la BDIFF qualifie la fiche de « données partielles ou non valides »."
+      - name: meme_commune_meme_minute
+        description: "Vrai si une autre fiche a la même commune et la même minute d'alerte (doublon possible, DQ05). Calculé depuis l'heure brute, qui n'est pas conservée."
+      - name: rang_identique
+        description: "Rang de la fiche parmi celles identiques sur commune + minute + surface (1 = fiche gardée ; > 1 = doublon probable, rejeté en T7)."
+      - name: source_sha256
+        description: "Empreinte du fichier BDIFF dont vient la ligne (traçabilité)."
+
+  - name: stg_cems__fwi
+    description: >
+      Indice forêt météo (FWI, méthode canadienne) journalier par maille de 0,25°, réanalyse ERA5
+      du CEMS. Danger observé a posteriori, pas une prévision (D19). Vide si la clé Copernicus est
+      absente (O06). Source : Copernicus CEMS, CC-BY 4.0.
+    meta: {owner: "équipe projet UE01.A", source: "Copernicus CEMS", sensibilite: "aucune"}
+    data_tests:
+      - unicite_combinee:
+          arguments: {combination_of_columns: ['date_jour', 'maille_id']}
+          config: {severity: error}
+          description: "QR31 : (jour, maille) unique"
+    columns:
+      - name: date_jour
+        description: "Jour (UTC) de validité de l'indice."
+      - name: maille_id
+        description: "Identifiant de maille « latitude_longitude » (centre de la maille, 2 décimales)."
+      - name: latitude
+        description: "Latitude du centre de la maille (degrés, WGS84)."
+      - name: longitude
+        description: "Longitude du centre de la maille (degrés, WGS84)."
+      - name: fwi
+        description: "Fire Weather Index (sans unité, ≥ 0). Mesure non additive."
+        data_tests:
+          - valeur_entre:
+              arguments: {min_value: 0, max_value: 200}
+              config: {severity: error}
+              description: "QR30 : 0 ≤ FWI ≤ 200"
+      - name: source_id
+        description: "Source d'origine (une par année : cems_fwi_AAAA)."
+
+  - name: stg_meteo_forets__bulletins
+    description: >
+      Bulletins Météo des forêts : niveau de danger prévu par département pour J+1 et J+2, saisons
+      2024 →. Hors saison, aucune ligne : l'absence signifie « inconnu », jamais « faible » (D22).
+      Source : Météo-France.
+    meta: {owner: "équipe projet UE01.A", source: "Météo-France", sensibilite: "aucune"}
+    data_tests:
+      - unicite_combinee:
+          arguments: {combination_of_columns: ['departement_code', 'date_emission']}
+          config: {severity: error}
+          description: "QR21 : un bulletin par département et par jour"
+    columns:
+      - name: date_emission
+        description: "Date d'émission du bulletin (vers 17 h, heure de Paris)."
+      - name: date_cible_j1
+        description: "Date à laquelle s'applique niveau_j1 (lendemain de l'émission)."
+      - name: date_cible_j2
+        description: "Date à laquelle s'applique niveau_j2 (surlendemain)."
+      - name: departement_code
+        description: "Code département normalisé sur 2 caractères (DQ07)."
+        data_tests:
+          - relationships:
+              arguments: {to: ref('stg_insee__cog_departements'), field: departement_code}
+              config: {severity: error}
+              description: "QR22 : code département connu du COG"
+      - name: niveau_j1
+        description: "Niveau de danger prévu à J+1 : 1 faible, 2 modéré, 3 élevé, 4 très élevé. Ordinal, non additif."
+        data_tests:
+          - accepted_values: {arguments: {values: [1, 2, 3, 4], quote: false}, config: {severity: error}}
+      - name: niveau_j2
+        description: "Niveau de danger prévu à J+2 (même échelle)."
+        data_tests:
+          - accepted_values: {arguments: {values: [1, 2, 3, 4], quote: false}, config: {severity: error}}
+      - name: source_id
+        description: "Saison d'origine (meteo_forets_AAAA)."
+
+  - name: stg_insee__cog_communes
+    description: "COG 2026 : communes et assimilées (COM, COMA, COMD, ARM) au 01/01/2026. Source : INSEE."
+    meta: {owner: "équipe projet UE01.A", source: "INSEE COG 2026", sensibilite: "aucune"}
+    data_tests:
+      - unicite_combinee:
+          arguments: {combination_of_columns: ['commune_code', 'type_commune']}
+          config: {severity: error}
+    columns:
+      - name: commune_code
+        description: "Code INSEE (5 caractères)."
+      - name: type_commune
+        description: "COM commune, COMA associée, COMD déléguée, ARM arrondissement municipal."
+      - name: departement_code
+        description: "Code département."
+      - name: region_code
+        description: "Code région."
+      - name: commune_libelle
+        description: "Libellé officiel avec article."
+
+  - name: stg_insee__cog_communes_historique
+    description: "Couples code-libellé de commune depuis 1943, valides sur [date_debut, date_fin[ (date_fin exclue, vide = en vigueur). Source : INSEE."
+    meta: {owner: "équipe projet UE01.A", source: "INSEE COG", sensibilite: "aucune"}
+    columns:
+      - name: commune_code
+        description: "Code INSEE."
+      - name: type_commune
+        description: "COM ou ARM."
+      - name: commune_libelle
+        description: "Libellé valable sur la période."
+      - name: date_debut
+        description: "Premier jour de validité."
+        data_tests:
+          - not_null: {config: {severity: error}}
+      - name: date_fin
+        description: "Premier jour où le couple n'est plus valide (exclusif) ; NULL si en vigueur."
+
+  - name: stg_insee__cog_mouvements
+    description: "Événements sur les communes depuis 1943 (type, date d'effet, code avant, code après). Sert à rattacher un code disparu à son successeur. Source : INSEE."
+    meta: {owner: "équipe projet UE01.A", source: "INSEE COG", sensibilite: "aucune"}
+    columns:
+      - name: type_evenement
+        description: "Code MOD de l'INSEE (10 changement de nom, 21 rétablissement, 31 fusion simple, 32 création de commune nouvelle, 33 fusion-association, 34 transformation de fusion-association en fusion simple, 35 suppression de commune déléguée, 41 changement de code dû à un changement de département, 50 changement de code dû à un transfert de chef-lieu, 70 transformation de commune associée en commune déléguée…)."
+      - name: date_effet
+        description: "Date d'effet de l'événement."
+      - name: type_commune_avant
+        description: "Type de la commune avant l'événement."
+      - name: commune_code_avant
+        description: "Code avant l'événement."
+      - name: type_commune_apres
+        description: "Type de la commune après l'événement."
+      - name: commune_code_apres
+        description: "Code après l'événement."
+
+  - name: stg_insee__cog_departements
+    description: "COG 2026 : départements. Source : INSEE."
+    meta: {owner: "équipe projet UE01.A", source: "INSEE COG 2026", sensibilite: "aucune"}
+    columns:
+      - name: departement_code
+        description: "Code département."
+        data_tests:
+          - unique: {config: {severity: error}}
+      - name: region_code
+        description: "Code région."
+      - name: departement_libelle
+        description: "Libellé officiel."
+
+  - name: stg_ign__communes_contours
+    description: "Contours généralisés (ADMIN EXPRESS COG CARTO 2026) des communes de Gironde et des Landes, Lambert 93, et centroïde en WGS84. Source : IGN."
+    meta: {owner: "équipe projet UE01.A", source: "IGN ADMIN EXPRESS COG CARTO 2026", sensibilite: "aucune"}
+    columns:
+      - name: commune_code
+        description: "Code INSEE (géographie 2026)."
+        data_tests:
+          - unique: {config: {severity: error}}
+          - not_null: {config: {severity: error}}
+      - name: departement_code
+        description: "Code département."
+      - name: geom_l93
+        description: "Contour généralisé (EPSG:2154)."
+      - name: surface_ha
+        description: "Surface du contour généralisé (ha) ; approchée (≈ −0,8 % sur la Gironde)."
+      - name: centroide_lon
+        description: "Longitude du centroïde (WGS84)."
+      - name: centroide_lat
+        description: "Latitude du centroïde (WGS84)."
+
+  - name: stg_ign__batiments
+    description: "Bâtiments en service de la livraison BD TOPO D033 (édition 2026-09-15), réduits à leur centroïde (D27). Contient la marge de livraison sur les départements voisins (filtrée en T7, DQ10). Source : IGN."
+    meta: {owner: "équipe projet UE01.A", source: "IGN BD TOPO 3.5", sensibilite: "indirecte (un point = un foyer) — jamais publié à ce grain"}
+    columns:
+      - name: batiment_id
+        description: "Identifiant IGN (cleabs)."
+        data_tests:
+          - unique: {config: {severity: error}}
+      - name: usage_principal
+        description: "Usage principal (Résidentiel, Indifférencié, Annexe, Commercial et services, Industriel, Agricole…)."
+      - name: centroide_l93
+        description: "Centroïde du bâtiment (EPSG:2154)."
+
+  - name: stg_ign__vegetation
+    description: "Zones de végétation de la BD TOPO D033 (édition 2026-09-15). Source : IGN."
+    meta: {owner: "équipe projet UE01.A", source: "IGN BD TOPO 3.5", sensibilite: "aucune"}
+    columns:
+      - name: vegetation_id
+        description: "Identifiant IGN (cleabs)."
+        data_tests:
+          - unique: {config: {severity: error}}
+      - name: nature_vegetation
+        description: "Nature (Forêt fermée de conifères, de feuillus, mixte, Forêt ouverte, Lande ligneuse, Bois, Haie, Vigne, Verger, Peupleraie, Lande herbacée)."
+        data_tests:
+          - not_null: {config: {severity: error}}
+      - name: date_modification
+        description: "Dernière modification de l'objet par l'IGN ; vide pour 76 % des objets (QT3)."
+      - name: geom_l93
+        description: "Polygone (EPSG:2154)."
+      - name: surface_ha
+        description: "Surface du polygone (ha)."
+
+  - name: stg_insee__hebergement
+    description: "Capacités d'hébergement touristique 2026 des communes de Gironde et des Landes (géographie 2026), totaux tous classements confondus. Proxy partiel de la population saisonnière (M4). Source : INSEE."
+    meta: {owner: "équipe projet UE01.A", source: "INSEE DS_TOUR_CAP 2026", sensibilite: "faible"}
+    data_tests:
+      - unicite_combinee:
+          arguments: {combination_of_columns: ['commune_code', 'annee', 'activite_code', 'mesure_code', 'duree_sejour_code']}
+          config: {severity: error}
+    columns:
+      - name: commune_code
+        description: "Code INSEE (géographie 2026)."
+      - name: departement_code
+        description: "Code département."
+      - name: annee
+        description: "Millésime (situation au 1er janvier)."
+      - name: activite_code
+        description: "I551 hôtels ; I552 hébergements collectifs (I552A villages vacances, I552B résidences de tourisme, I552C auberges de jeunesse) ; I553 campings."
+      - name: mesure_code
+        description: "UNIT_LOC établissements ; PLACE chambres (hôtels) ou emplacements (campings) ; BEDPLACE lits."
+      - name: duree_sejour_code
+        description: "Campings : SHORT de passage, LONG loué à l'année, _T total."
+      - name: valeur
+        description: "Valeur (nombre). Additive entre communes pour une même activité et mesure."
+        data_tests:
+          - valeur_entre: {arguments: {min_value: 0}, config: {severity: error}, description: "QR51 : valeurs ≥ 0"}
+
+  - name: stg_insee__population_communes
+    description: "Populations légales 2023 (en vigueur au 01/01/2026) des communes de Gironde et des Landes. Source : INSEE."
+    meta: {owner: "équipe projet UE01.A", source: "INSEE populations légales 2023", sensibilite: "aucune"}
+    columns:
+      - name: commune_code
+        description: "Code INSEE."
+        data_tests:
+          - unique: {config: {severity: error}}
+      - name: departement_code
+        description: "Code département."
+      - name: annee_recensement
+        description: "Millésime du recensement (2023)."
+      - name: population_municipale
+        description: "Population municipale (habitants). Semi-additive : additive entre communes à une date, pas dans le temps."
+      - name: population_totale
+        description: "Population totale = municipale + comptée à part (habitants). Semi-additive."
+
+  - name: stg_insee__population_departements
+    description: "Totaux départementaux publiés par l'INSEE (référence du test de non-perte QR61)."
+    meta: {owner: "équipe projet UE01.A", source: "INSEE populations légales 2023", sensibilite: "aucune"}
+    columns:
+      - name: departement_code
+        description: "Code département."
+      - name: population_municipale
+        description: "Population municipale publiée (habitants)."
+      - name: population_totale
+        description: "Population totale publiée (habitants)."
+
+  - name: stg_ign__departements_contours
+    description: "Contours généralisés (ADMIN EXPRESS COG CARTO 2026) de la Gironde et des départements voisins (16, 17, 24, 40, 47). Sert à exclure du rattachement par proximité les bâtiments situés dans un autre département (D33). Source : IGN."
+    meta: {owner: "équipe projet UE01.A", source: "IGN ADMIN EXPRESS COG CARTO 2026", sensibilite: "aucune"}
+    columns:
+      - name: departement_code
+        description: "Code département."
+        data_tests:
+          - unique: {config: {severity: error}}
+      - name: geom_l93
+        description: "Contour généralisé (EPSG:2154)."

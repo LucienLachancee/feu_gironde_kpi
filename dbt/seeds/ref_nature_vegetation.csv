@@ -1,0 +1,12 @@
+nature_vegetation,est_inflammable,famille,justification
+Forêt fermée de conifères,true,résineux,"Pin maritime majoritaire en Gironde (BD Forêt 2009 : 222 194 ha de pin maritime pur sur 223 346 ha de forêt fermée de conifères) ; combustible des grands feux de 2022."
+Forêt fermée mixte,true,mixte,"Mélange avec résineux : combustible continu."
+Lande ligneuse,true,lande,"Ajoncs, bruyères, genêts : très inflammables, propagent le feu entre massifs."
+Forêt ouverte,true,forêt ouverte,"Couvert arboré 10-40 % avec sous-bois souvent landicole."
+Forêt fermée de feuillus,false,feuillus,"Chênaies et feuillus : moins inflammables que les résineux ; exclus par prudence méthodologique pour ne pas diluer la priorisation (DQ11). À valider par le SDIS."
+Bois,false,petits boisements,"Boisements de petite taille, souvent isolés dans l'espace agricole ou urbain : inclus, ils placeraient 98 % des bâtiments au contact de la forêt (DQ11)."
+Peupleraie,false,feuillus,"Plantation de peupliers en zone humide : faible combustibilité."
+Haie,false,linéaire,"Linéaire, non massif."
+Vigne,false,agricole,"Culture, non forestière."
+Verger,false,agricole,"Culture, non forestière."
+Lande herbacée,false,lande,"Une seule entité en Gironde ; herbacée."

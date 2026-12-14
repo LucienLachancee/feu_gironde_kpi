@@ -1,0 +1,7 @@
+classe_fwi_code,classe_fwi_libelle,fwi_min,fwi_max,ordre,justification
+1,très faible,0,5.2,1,"Seuils de classes de danger FWI utilisés par EFFIS pour l'Europe (souvenir de la documentation EFFIS ; non vérifié dans un document ouvert pendant le projet)."
+2,faible,5.2,11.2,2,"Idem (non vérifié)."
+3,modéré,11.2,21.3,3,"Idem (non vérifié)."
+4,élevé,21.3,38,4,"Idem (non vérifié)."
+5,très élevé,38,50,5,"Idem (non vérifié)."
+6,extrême,50,1000,6,"Idem (non vérifié)."

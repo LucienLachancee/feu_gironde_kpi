@@ -1,0 +1,5 @@
+activite_code,mesure_code,duree_sejour_code,personnes_par_unite,justification
+I551,PLACE,_T,2,"Hypothèse : 2 personnes par chambre d'hôtel. Convention courante des comptes de capacité touristique ; source INSEE précise non ouverte pendant le projet (non vérifié)."
+I552,BEDPLACE,_T,1,"Un lit = une personne (définition de la mesure)."
+I553,PLACE,SHORT,3,"Hypothèse : 3 personnes par emplacement de camping de passage (convention courante ; non vérifié dans un document INSEE ouvert)."
+I553,PLACE,LONG,3,"Hypothèse identique pour les emplacements loués à l'année (mobil-homes) : présents surtout l'été, mais pas tous en même temps (non vérifié)."

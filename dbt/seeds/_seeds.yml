@@ -1,0 +1,71 @@
+version: 2
+
+seeds:
+  - name: ref_nature_vegetation
+    description: >
+      Table de correspondance maintenue à la main : nature de végétation BD TOPO → végétation
+      inflammable pour l'interface forêt-habitat (Q4). Choix de modélisation DQ11 / D35, à faire
+      valider par le SDIS. Clé : nature_vegetation (libellé exact de la BD TOPO, jointure sur ce
+      code-libellé contrôlé par un test de relation).
+    config:
+      column_types: {est_inflammable: boolean}
+    meta: {owner: "équipe projet UE01.A (à valider SDIS 33)", sensibilite: "aucune"}
+    columns:
+      - name: nature_vegetation
+        description: "Nature de la zone de végétation, libellé exact BD TOPO 3.5."
+        data_tests:
+          - unique: {config: {severity: error}}
+      - name: est_inflammable
+        description: "Vrai si la nature compte comme végétation inflammable (Q4)."
+      - name: famille
+        description: "Regroupement lisible."
+      - name: justification
+        description: "Raison du classement."
+  - name: ref_coefficients_hebergement
+    description: >
+      Hypothèses de conversion des capacités d'hébergement marchand en personnes (proxy de la
+      population saisonnière, M4). Paramétrables ; non vérifiées dans un document INSEE.
+    meta: {owner: "équipe projet UE01.A", sensibilite: "aucune"}
+    columns:
+      - name: activite_code
+        description: "Code d'activité INSEE (I551 hôtels, I552 hébergements collectifs, I553 campings)."
+      - name: mesure_code
+        description: "Mesure utilisée (PLACE ou BEDPLACE)."
+      - name: duree_sejour_code
+        description: "Durée de séjour (campings : SHORT, LONG ; autres : _T)."
+      - name: personnes_par_unite
+        description: "Nombre de personnes par unité (hypothèse)."
+      - name: justification
+        description: "Raison et statut de vérification."
+  - name: ref_classes_fwi
+    description: "Classes de danger du FWI (6 classes, seuils EFFIS). Seuils **non vérifiés** dans un document ouvert pendant le projet : à confirmer (EFFIS inaccessible, O07). Intervalle [fwi_min, fwi_max[."
+    meta: {owner: "équipe projet UE01.A", sensibilite: "aucune"}
+    columns:
+      - name: classe_fwi_code
+        description: "Code de classe (1 à 6)."
+        data_tests:
+          - unique: {config: {severity: error}}
+      - name: classe_fwi_libelle
+        description: "Libellé de la classe."
+      - name: fwi_min
+        description: "Borne basse incluse."
+      - name: fwi_max
+        description: "Borne haute exclue."
+      - name: ordre
+        description: "Ordre d'affichage."
+      - name: justification
+        description: "Origine du seuil et statut de vérification."
+  - name: ref_niveaux_meteo_forets
+    description: "Échelle des niveaux de danger de la Météo des forêts (PDF Météo-France)."
+    meta: {owner: "équipe projet UE01.A", sensibilite: "aucune"}
+    columns:
+      - name: niveau
+        description: "Niveau (1 à 4)."
+        data_tests:
+          - unique: {config: {severity: error}}
+      - name: niveau_libelle
+        description: "Faible, modéré, élevé, très élevé."
+      - name: couleur
+        description: "Couleur de la carte publique."
+      - name: justification
+        description: "Source de l'échelle."
